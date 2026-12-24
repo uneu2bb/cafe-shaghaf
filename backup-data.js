@@ -66,22 +66,60 @@
     };
   }
 
+  async function saveBlobWithPicker(blob, suggestedName) {
+    if (typeof window.showSaveFilePicker === 'function') {
+      try {
+        var handle = await window.showSaveFilePicker({
+          suggestedName: suggestedName,
+          types: [
+            {
+              description: 'JSON backup',
+              accept: { 'application/json': ['.json'] },
+            },
+          ],
+          excludeAcceptAllOption: false,
+        });
+        var writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return 'picked';
+      } catch (err) {
+        if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) {
+          return 'cancelled';
+        }
+        console.warn('showSaveFilePicker fallback:', err);
+      }
+    }
+
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = suggestedName;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      try {
+        document.body.removeChild(a);
+      } catch (e) {}
+      URL.revokeObjectURL(url);
+    }, 800);
+    return 'download';
+  }
+
   async function exportBackup() {
     try {
-      toast('\u062c\u0627\u0631\u064a \u062a\u062c\u0647\u064a\u0632 \u0627\u0644\u0646\u0633\u062e\u0629 \u0627\u0644\u0627\u062d\u062a\u064a\u0627\u0637\u064a\u0629...', '');
+      toast('\u062c\u0627\u0631\u064a \u062a\u062c\u0647\u064a\u0632 \u0627\u0644\u0646\u0633\u062e\u0629... \u0627\u062e\u062a\u0631 \u0645\u0643\u0627\u0646 \u0627\u0644\u062d\u0641\u0638', '');
       var data = await collectAllData();
       var json = JSON.stringify(data, null, 2);
       var blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'shaghaf-backup-' + fileStamp() + '.json';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function () {
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      }, 400);
+      var name = 'shaghaf-backup-' + fileStamp() + '.json';
+
+      var result = await saveBlobWithPicker(blob, name);
+      if (result === 'cancelled') {
+        toast('\u062a\u0645 \u0625\u0644\u063a\u0627\u0621 \u0627\u0644\u062d\u0641\u0638', '');
+        return;
+      }
       toast(
         '\u062a\u0645 \u0627\u0644\u062d\u0641\u0638 \u2713 \u0623\u0642\u0633\u0627\u0645: ' +
           data.meta.categories_count +
@@ -262,16 +300,15 @@
       '<div class="backup-panel">' +
       '  <h3 style="margin-bottom:10px;color:var(--teal-900,#134e4a)">\u0646\u0633\u062e\u0629 \u0627\u062d\u062a\u064a\u0627\u0637\u064a\u0629</h3>' +
       '  <p style="font-size:0.9rem;font-weight:600;color:var(--gray-600,#64748b);line-height:1.65;margin-bottom:16px">' +
-      '\u0627\u062d\u0641\u0638 \u0643\u0644 \u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0648\u0642\u0639 \u0639\u0644\u0649 \u0647\u0627\u062a\u0641\u0643 (\u0623\u0642\u0633\u0627\u0645\u060c \u0623\u0635\u0646\u0627\u0641\u060c \u0623\u0633\u0639\u0627\u0631\u060c \u0631\u0648\u0627\u0628\u0637 \u0627\u0644\u0635\u0648\u0631\u060c \u0625\u0639\u062f\u0627\u062f\u0627\u062a\u060c \u0641\u0631\u0648\u0639\u060c \u062d\u0642\u0648\u0642). ' +
-      '\u0625\u0630\u0627 \u062d\u0635\u0644 \u0623\u064a \u062e\u0644\u0644 \u0627\u062e\u062a\u0631 \u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0645\u062d\u0641\u0648\u0638 \u0644\u0627\u0633\u062a\u0639\u0627\u062f\u0629 \u0643\u0644 \u0634\u064a\u0621.' +
+      '\u0627\u0636\u063a\u0637 \u062d\u0641\u0638 \u0646\u0633\u062e\u0629 \u0648\u0627\u062e\u062a\u0631 \u0627\u0644\u0645\u062c\u0644\u062f/\u0627\u0644\u0645\u0643\u0627\u0646 \u0628\u0646\u0641\u0633\u0643. \u0627\u0644\u0645\u0644\u0641 \u064a\u062d\u062a\u0648\u064a \u0627\u0644\u0623\u0642\u0633\u0627\u0645 \u0648\u0627\u0644\u0623\u0635\u0646\u0627\u0641 \u0648\u0627\u0644\u0623\u0633\u0639\u0627\u0631 \u0648\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0648\u0627\u0644\u0641\u0631\u0648\u0639.' +
       '  </p>' +
       '  <div class="backup-actions">' +
-      '    <button type="button" class="btn-submit backup-export-btn" id="backupExportBtn">\ud83d\udcbe \u062d\u0641\u0638 \u0646\u0633\u062e\u0629 \u0639\u0644\u0649 \u0627\u0644\u0647\u0627\u062a\u0641</button>' +
+      '    <button type="button" class="btn-submit backup-export-btn" id="backupExportBtn">\ud83d\udcbe \u062d\u0641\u0638 \u0646\u0633\u062e\u0629 (\u0627\u062e\u062a\u0631 \u0627\u0644\u0645\u0643\u0627\u0646)</button>' +
       '    <button type="button" class="btn-submit backup-import-btn" id="backupImportBtn">\ud83d\udce5 \u0627\u0633\u062a\u064a\u0631\u0627\u062f \u0645\u0646 \u0645\u0644\u0641</button>' +
       '  </div>' +
       '  <input type="file" id="backupFileInput" accept="application/json,.json" style="display:none">' +
       '  <p style="font-size:0.8rem;color:var(--gray-600,#64748b);margin-top:14px;font-weight:600;line-height:1.5">' +
-      '\u0645\u0644\u0627\u062d\u0638\u0629: \u0631\u0648\u0627\u0628\u0637 \u0627\u0644\u0635\u0648\u0631 \u062a\u064f\u062d\u0641\u0638 \u0641\u064a \u0627\u0644\u0645\u0644\u0641. \u0645\u0644\u0641\u0627\u062a \u0627\u0644\u0635\u0648\u0631 \u0646\u0641\u0633\u0647\u0627 \u062a\u0628\u0642\u0649 \u0641\u064a \u0627\u0644\u062a\u062e\u0632\u064a\u0646 \u0627\u0644\u0633\u062d\u0627\u0628\u064a. \u0644\u0627 \u062a\u062d\u0630\u0641 \u0627\u0644\u0635\u0648\u0631 \u0645\u0646 Supabase Storage.' +
+      '\u0639\u0644\u0649 \u0643\u0631\u0648\u0645/\u0625\u064a\u062f\u062c: \u062a\u0638\u0647\u0631 \u0646\u0627\u0641\u0630\u0629 \u0627\u062e\u062a\u064a\u0627\u0631 \u0627\u0644\u0645\u062c\u0644\u062f. \u0639\u0644\u0649 \u0628\u0639\u0636 \u0647\u0648\u0627\u062a\u0641 \u0623\u0646\u062f\u0631\u0648\u064a\u062f \u0642\u062f \u064a\u0641\u062a\u062d \u0634\u0627\u0634\u0629 \u0627\u0644\u062a\u0646\u0632\u064a\u0644\u0627\u062a \u062d\u0633\u0628 \u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0645\u062a\u0635\u0641\u062d.' +
       '  </p>' +
       '</div>';
 
