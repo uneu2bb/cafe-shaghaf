@@ -166,7 +166,10 @@
         var price = '';
         try {
           if(typeof formatPrices === 'function') price = formatPrices(item);
-          else price = (item.price_try || item.price_syp || item.price || '') + '';
+          else {
+            var sypOnly = item.price_syp != null ? item.price_syp : item.price;
+            price = (sypOnly != null && sypOnly !== '') ? (Number(sypOnly).toLocaleString('ar') + ' \u0644.\u0633') : '\u2014';
+          }
         } catch(e){}
         var hidden = item.is_hidden === true || item.is_hidden === 'true' || item.is_hidden === 1;
         html += '<div style="display:flex;align-items:center;gap:10px;padding:10px;background:#fff;border:1px solid var(--gray-200);border-radius:12px'+(hidden?';opacity:0.65':'')+'">'
